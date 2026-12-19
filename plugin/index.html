@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>柳比歇夫计时</title>
+<style>
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text-color, #222); background: var(--bg-color, transparent); }
+button, select { font: inherit; color: inherit; }
+.page { padding: 12px; max-width: 760px; margin: 0 auto; }
+.header { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:10px; }
+h1 { font-size: 18px; margin: 0; }
+.subtle { color: var(--text-color-muted, #777); font-size: 12px; }
+.actions { display:flex; gap:5px; }
+.icon-btn, .small-btn { border: 1px solid var(--divider-color, #ccc); background: var(--bg2-color, transparent); border-radius: 6px; cursor:pointer; padding: 4px 7px; }
+.summary { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin: 8px 0 12px; }
+.metric { padding: 8px; border-radius: 8px; background: var(--bg2-color, rgba(127,127,127,.08)); }
+.metric strong { display:block; font-size: 16px; margin-top: 2px; }
+.layout { display:grid; grid-template-columns: minmax(0,1fr) 74px; gap:12px; align-items:stretch; }
+.groups { min-width:0; }
+.group { margin-bottom: 11px; }
+.group-title, .category-title, .task-row { display:flex; align-items:center; gap:6px; }
+.group-title { font-weight:700; padding-bottom:4px; border-bottom:1px solid var(--divider-color, #ddd); }
+.group-title span:last-child, .category-title span:last-child { margin-left:auto; }
+.category { margin-top:6px; }
+.category-title { font-weight:600; padding:3px 0; }
+.task-row { padding:3px 0 3px 16px; min-width:0; }
+.task-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.task-time, .category-time, .group-time { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.empty { color: var(--text-color-muted, #777); padding:14px 0; }
+.unclassified { border:1px dashed var(--divider-color, #aaa); border-radius:7px; padding:7px; margin-top:8px; }
+.bar-wrap { display:flex; flex-direction:column; min-height:390px; }
+.bar { position:relative; flex:1; min-height:390px; border:1px solid var(--divider-color, #bbb); border-radius:12px; overflow:hidden; background:var(--bg2-color, rgba(127,127,127,.08)); display:flex; flex-direction:column; }
+.segment { min-height:2px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; transform:rotate(180deg); color:rgba(255,255,255,.94); font-size:10px; text-shadow:0 1px 2px rgba(0,0,0,.35); overflow:hidden; transition:flex-basis .25s ease; }
+.segment span { padding:3px 0; }
+.legend { margin-top:5px; font-size:10px; color:var(--text-color-muted,#777); }
+.dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:3px; }
+.settings { margin-top:14px; border-top:1px solid var(--divider-color,#ddd); padding-top:8px; }
+.settings summary { cursor:pointer; color:var(--text-color-muted,#777); }
+.setting-row { display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:6px; }
+.setting-row label { display:flex; flex-direction:column; gap:2px; font-size:11px; }
+select { width:100%; padding:4px; border:1px solid var(--divider-color,#bbb); border-radius:5px; background:var(--bg2-color,transparent); }
+@media (max-width: 470px) { .summary { grid-template-columns: repeat(2,1fr); } .layout { grid-template-columns: minmax(0,1fr) 58px; gap:8px; } .page { padding:8px; } }
+</style>
+</head>
+<body>
+<div class="page" id="app"><div class="empty">正在读取 Super Productivity…</div></div>
+<script>
+const API = window.PluginAPI;
+const DEFAULT_CONFIG = {
+  learningProject: '专注学习，自我提升',
+  choreProject: '杂活',
+  lifeProject: '生活',
+  entertainmentProject: '娱乐',
+  sleepProject: '睡眠',
+};
+let config = {...DEFAULT_CONFIG};
+let state = null;
+let current = null;
+let lastRender = 0;
+let timer = null;
+
+function formatDuration(ms) {
+  ms = Math.max(0, Math.round(Number(ms) || 0));
+  const mins = Math.floor(ms / 60000);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h ? `${h}h ${String(m).padStart(2, '0')}min` : `${m}min`;
+}
+function dateKey(d = new Date()) {
+  const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), day=String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+function dayStart() { const d=new Date(); d.setHours(0,0,0,0); return d.getTime(); }
+function taskDayMs(task, key) {
+  const v = task?.timeSpentOnDay?.[key];
+  if (typeof v === 'number') return Math.max(0, v);
+  if (Array.isArray(v)) return v.reduce((sum, x) => sum + Math.max(0, (x?.e || 0) - (x?.s || 0)), 0);
+  return 0;
+}
+function taskTitle(task) { return String(task?.title || '未命名任务').replace(/^\s+|\s+$/g, ''); }
+function projectName(task, projects) { return task?.projectId && projects[task.projectId] ? projects[task.projectId].title : ''; }
+function classify(task, projects) {
+  const p = projectName(task, projects);
+  const title = taskTitle(task);
+  const rules = [
+    ['sleep', config.sleepProject], ['learning', config.learningProject], ['chore', config.choreProject],
+    ['life', config.lifeProject], ['entertainment', config.entertainmentProject],
+  ];
+  for (const [kind, name] of rules) if (name && p === name) return kind;
+  const lower = `${p} ${title}`.toLowerCase();
+  if (/睡眠|睡觉|午睡/.test(lower)) return 'sleep';
+  if (/娱乐|刷视频|游戏|看剧/.test(lower)) return 'entertainment';
+  if (/杂活|家务|洗漱|吃饭|洗澡/.test(lower)) return 'life';
+  return 'unclassified';
+}
+function flatten(tasks) {
+  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
+  const hasChild = new Set(tasks.flatMap(t => t.subTaskIds || []));
+  return tasks.filter(t => !hasChild.has(t.id) || !t.parentId).map(t => t);
+}
+function buildStats(snapshot, now=Date.now()) {
+  const today = snapshot.todayStr || dateKey();
+  const tasks = Object.values(snapshot.tasks || {});
+  const projects = snapshot.projects || {};
+  const rows = tasks.map(task => ({task, ms: taskDayMs(task, today), kind: classify(task, projects)})).filter(x => x.ms > 0 || x.task.id === current?.id);
+  const totals = {sleep:0, learning:0, chore:0, life:0, entertainment:0, unclassified:0};
+  rows.forEach(x => totals[x.kind] += x.ms);
+  if (current && current.id && !rows.some(x => x.task.id === current.id)) {
+    const task = tasks.find(t => t.id === current.id);
+    if (task) rows.push({task, ms: taskDayMs(task,today), kind: classify(task,projects)});
+  }
+  let liveMs = 0;
+  if (current?.id) {
+    const currentStart = Number(current.started || current.startTime || 0);
+    if (currentStart > 0) liveMs = Math.max(0, now-currentStart);
+  }
+  // 只将正在计时的本地增量加到显示值，停止后以任务正式 timeSpentOnDay 校准。
+  if (current?.id && liveMs > 0) {
+    const row = rows.find(x => x.task.id === current.id);
+    if (row) { row.ms += liveMs; totals[row.kind] += liveMs; }
+  }
+  const elapsed = Math.min(24*3600000, Math.max(0, now-dayStart()));
+  const recorded = Object.values(totals).reduce((a,b)=>a+b,0);
+  return {today, rows, totals, elapsed, recorded, unrecorded:Math.max(0,elapsed-recorded), remaining:Math.max(0,24*3600000-elapsed), projects};
+}
+function esc(value) { return String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+const labels={learning:'专注学习',chore:'杂活',life:'生活',entertainment:'娱乐',sleep:'睡眠',unclassified:'待分类'};
+const colors={sleep:'#345d9d',unrecorded:'#9aa0a6',learning:'#4388cf',chore:'#77acd9',life:'#4e9d71',entertainment:'#8bc69b',remaining:'#d0d4d8',unclassified:'#a878b7'};
+function categoryRows(stats, kind) {
+  return stats.rows.filter(x=>x.kind===kind).sort((a,b)=>b.ms-a.ms);
+}
+function renderList(stats) {
+  const learning = categoryRows(stats,'learning'), chore=categoryRows(stats,'chore');
+  const living = [...categoryRows(stats,'life'), ...categoryRows(stats,'entertainment')];
+  const group = (title, kinds, rows) => `<section class="group"><div class="group-title"><span>${esc(title)}</span><span class="group-time">${formatDuration(kinds.reduce((n,k)=>n+stats.totals[k],0))}</span></div>${kinds.map(k=>{const rs=rows.filter(x=>x.kind===k); return `<div class="category"><div class="category-title"><span>${labels[k]}</span><span class="category-time">${formatDuration(stats.totals[k])}</span></div>${rs.map(x=>`<div class="task-row"><span class="task-name" title="${esc(taskTitle(x.task))}">【${esc(taskTitle(x.task))}】</span><span class="task-time">${formatDuration(x.ms)}</span></div>`).join('') || '<div class="subtle task-row">暂无记录</div>'}</div>`;}).join('')}</section>`;
+  let html = group('专注学习 + 杂活',['learning','chore'],[...learning,...chore]);
+  html += group('生活（除睡眠）+ 娱乐',['life','entertainment'],living);
+  const sleep=categoryRows(stats,'sleep');
+  html += `<section class="group"><div class="group-title"><span>睡眠</span><span class="group-time">${formatDuration(stats.totals.sleep)}</span></div>${sleep.map(x=>`<div class="task-row"><span class="task-name">【${esc(taskTitle(x.task))}】</span><span class="task-time">${formatDuration(x.ms)}</span></div>`).join('') || '<div class="subtle task-row">暂无记录</div>'}</section>`;
+  const unknown=categoryRows(stats,'unclassified');
+  if (unknown.length) html += `<section class="unclassified"><div class="category-title"><span>待分类</span><span>${formatDuration(stats.totals.unclassified)}</span></div>${unknown.map(x=>`<div class="task-row"><span class="task-name">【${esc(taskTitle(x.task))}】</span><span class="task-time">${formatDuration(x.ms)}</span></div>`).join('')}</section>`;
+  return html;
+}
+function renderBar(stats) {
+  const segments=[
+    ['sleep','睡眠',stats.totals.sleep],['unrecorded','未记录',stats.unrecorded],
+    ['learning','专注学习',stats.totals.learning],['chore','杂活',stats.totals.chore],
+    ['life','生活',stats.totals.life],['entertainment','娱乐',stats.totals.entertainment],
+    ['unclassified','待分类',stats.totals.unclassified],['remaining','今日还剩',stats.remaining]
+  ];
+  const total=24*3600000;
+  return `<div class="bar">${segments.map(([key,label,ms])=>`<div class="segment" style="flex-basis:${Math.max(ms/total*100, ms?0.5:0)}%;background:${colors[key]};" title="${label} ${formatDuration(ms)}"><span>${label} ${formatDuration(ms)}</span></div>`).join('')}</div><div class="legend">总高度 = 24 小时</div>`;
+}
+function render(stats) {
+  if (!stats) return;
+  const active=current ? `正在计时：${taskTitle(current)}` : '当前没有计时任务';
+  document.getElementById('app').innerHTML=`<div class="header"><div><h1>柳比歇夫计时</h1><div class="subtle">${stats.today} · ${active}</div></div><div class="actions"><button class="icon-btn" id="refresh" title="刷新">↻</button></div></div><div class="summary"><div class="metric"><span class="subtle">已记录</span><strong>${formatDuration(stats.recorded)}</strong></div><div class="metric"><span class="subtle">未记录</span><strong>${formatDuration(stats.unrecorded)}</strong></div><div class="metric"><span class="subtle">今日还剩</span><strong>${formatDuration(stats.remaining)}</strong></div></div><div class="layout"><div class="groups">${renderList(stats)}</div><div class="bar-wrap">${renderBar(stats)}</div></div><details class="settings"><summary>分类设置</summary><div class="subtle">按项目名称匹配。任务标题含睡眠、娱乐等关键词时作为兜底。</div><div class="setting-row">${[['learningProject','专注学习项目'],['choreProject','杂活项目'],['lifeProject','生活项目'],['entertainmentProject','娱乐项目'],['sleepProject','睡眠项目']].map(([key,label])=>`<label>${label}<select data-key="${key}"><option value="">未设置</option>${Object.values(stats.projects).map(p=>`<option value="${esc(p.title)}" ${config[key]===p.title?'selected':''}>${esc(p.title)}</option>`).join('')}</select></label>`).join('')}</div></details>`;
+  document.querySelector('#refresh').onclick=refresh;
+  document.querySelectorAll('select[data-key]').forEach(el=>el.onchange=async()=>{config[el.dataset.key]=el.value; await saveConfig(); refresh();});
+}
+async function saveConfig() { if (API?.persistDataSynced) await API.persistDataSynced(JSON.stringify(config)); }
+async function loadConfig() { try { const raw=API?.loadSyncedData ? await API.loadSyncedData() : null; if(raw) config={...DEFAULT_CONFIG,...JSON.parse(raw)}; } catch(e) { console.warn('config load failed',e); } }
+async function refresh() { try { const snapshot=await API.getAppState(); state=snapshot; render(buildStats(snapshot)); } catch(e) { document.getElementById('app').innerHTML=`<div class="empty">读取失败：${esc(e.message || e)}</div>`; } }
+function scheduleRefresh() { clearTimeout(scheduleRefresh.t); scheduleRefresh.t=setTimeout(refresh,80); }
+(async()=>{
+  await loadConfig();
+  ['TASK_CREATED','TASK_UPDATE','TASK_DELETE','DATA_CHANGED','DAY_CHANGE'].forEach(name=>{ if(API?.Hooks?.[name]) API.registerHook(API.Hooks[name], scheduleRefresh); });
+  if(API?.Hooks?.CURRENT_TASK_CHANGE) API.registerHook(API.Hooks.CURRENT_TASK_CHANGE, p=>{current=p?.current||null;scheduleRefresh();});
+  if(API?.getAppState) { const s=await API.getAppState(); current=s.currentTask || null; }
+  await refresh();
+  timer=setInterval(refresh,1000);
+})();
+</script>
+</body>
+</html>
