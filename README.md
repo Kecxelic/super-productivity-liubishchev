@@ -36,3 +36,7 @@
 - `plugin/`：Super Productivity 插件源码
 - `mobile/`：备用手机网页
 - `server/`：备用网页的只读 HTTPS 服务
+
+## 本机验收记录
+
+已在 Super Productivity 20.3.2 的 user3 ThinLinc 隔离显示会话中安装并启用插件，验证了侧边栏按钮、右侧面板渲染、任务分类、4 秒短计时和 65 秒分钟级实时计时。测试任务已停止并归档。
