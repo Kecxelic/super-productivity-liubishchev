@@ -155,7 +155,15 @@ function render(stats) {
 }
 async function saveConfig() { if (API?.persistDataSynced) await API.persistDataSynced(JSON.stringify(config)); }
 async function loadConfig() { try { const raw=API?.loadSyncedData ? await API.loadSyncedData() : null; if(raw) config={...DEFAULT_CONFIG,...JSON.parse(raw)}; } catch(e) { console.warn('config load failed',e); } }
-async function refresh() { try { const snapshot=await API.getAppState(); state=snapshot; render(buildStats(snapshot)); } catch(e) { document.getElementById('app').innerHTML=`<div class="empty">读取失败：${esc(e.message || e)}</div>`; } }
+async function refresh() { try { const snapshot=await API.getAppState();
+  // 已归档任务仍可能包含今天的有效用时，合并后按 id 去重。
+  if (API?.getArchivedTasks) {
+    const archived = await API.getArchivedTasks();
+    const merged = { ...(snapshot.tasks || {}) };
+    for (const task of archived || []) if (task?.id) merged[task.id] = task;
+    snapshot.tasks = merged;
+  }
+  state=snapshot; render(buildStats(snapshot)); } catch(e) { document.getElementById('app').innerHTML=`<div class="empty">读取失败：${esc(e.message || e)}</div>`; } }
 function scheduleRefresh() { clearTimeout(scheduleRefresh.t); scheduleRefresh.t=setTimeout(refresh,80); }
 (async()=>{
   await loadConfig();
