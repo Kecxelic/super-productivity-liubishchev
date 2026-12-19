@@ -104,6 +104,16 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         return
 
+    def _authorized(self) -> bool:
+        peer = self.client_address
+        return bool(peer and owner_allowed(peer[0], int(peer[1])))
+
+    def _require_owner(self) -> bool:
+        if self._authorized():
+            return True
+        self._json(HTTPStatus.FORBIDDEN, {"error": "owner access required"})
+        return False
+
     def _send(self, status: int, body: bytes, content_type: str) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -117,6 +127,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
+            if not self._require_owner():
+                return
             self._json(HTTPStatus.OK, {"ok": True})
             return
         if self.path == "/api/snapshot":
@@ -139,6 +151,8 @@ class Handler(BaseHTTPRequestHandler):
         self._json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
     def do_POST(self):
+        if not self._require_owner():
+            return
         if self.path != "/api/config":
             self._json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
             return
@@ -157,7 +171,10 @@ def main() -> None:
     if not CERT_FILE.exists() or not KEY_FILE.exists():
         raise SystemExit(f"TLS certificate missing: {CERT_FILE} / {KEY_FILE}")
     httpd = ThreadingHTTPServer((LISTEN_IP, PORT), Handler)
-    httpd.socket = ssl.wrap_socket(httpd.socket, keyfile=str(KEY_FILE), certfile=str(CERT_FILE), server_side=True)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
+    tls.load_cert_chain(certfile=str(CERT_FILE), keyfile=str(KEY_FILE))
+    httpd.socket = tls.wrap_socket(httpd.socket, server_side=True)
     print(f"Liubishchev mobile panel listening on https://{LISTEN_IP}:{PORT}", flush=True)
     httpd.serve_forever()
 
