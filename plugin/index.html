@@ -18,23 +18,25 @@ h1 { font-size: 18px; margin: 0; }
 .summary { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin: 8px 0 12px; }
 .metric { padding: 8px; border-radius: 8px; background: var(--bg2-color, rgba(127,127,127,.08)); }
 .metric strong { display:block; font-size: 16px; margin-top: 2px; }
-.layout { display:grid; grid-template-columns: minmax(0,1fr) 74px; gap:12px; align-items:stretch; }
+.layout { display:grid; grid-template-columns: minmax(0,1fr) 74px; gap:12px; align-items:start; }
 .groups { min-width:0; }
 .group { margin-bottom: 11px; }
 .group-title, .category-title, .task-row { display:flex; align-items:center; gap:6px; }
 .group-title { font-weight:700; padding-bottom:4px; border-bottom:1px solid var(--divider-color, #ddd); }
 .group-title span:last-child, .category-title span:last-child { margin-left:auto; }
-.category { margin-top:6px; }
+.category { margin:6px 0 0 16px; }
 .category-title { font-weight:600; padding:3px 0; }
 .task-row { padding:3px 0 3px 16px; min-width:0; }
 .task-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
 .task-time, .category-time, .group-time { white-space:nowrap; font-variant-numeric:tabular-nums; }
 .empty { color: var(--text-color-muted, #777); padding:14px 0; }
 .unclassified { border:1px dashed var(--divider-color, #aaa); border-radius:7px; padding:7px; margin-top:8px; }
-.bar-wrap { display:flex; flex-direction:column; min-height:390px; }
-.bar { position:relative; flex:1; min-height:390px; border:1px solid var(--divider-color, #bbb); border-radius:12px; overflow:hidden; background:var(--bg2-color, rgba(127,127,127,.08)); display:flex; flex-direction:column; }
-.segment { min-height:2px; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; transform:rotate(180deg); color:rgba(255,255,255,.94); font-size:10px; text-shadow:0 1px 2px rgba(0,0,0,.35); overflow:hidden; transition:flex-basis .25s ease; }
-.segment span { padding:3px 0; }
+.unclassified .category-title { margin-left:16px; }
+.bar-wrap { display:flex; flex-direction:column; height:fit-content; min-height:0; }
+.bar { position:relative; flex:none; height:var(--battery-height, 320px); min-height:0; border:1px solid var(--divider-color, #bbb); border-radius:12px; overflow:hidden; background:var(--bg2-color, rgba(127,127,127,.08)); display:flex; flex-direction:column; }
+.segment { flex-grow:0; flex-shrink:0; min-height:0; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; text-orientation:mixed; transform:none; color:rgba(255,255,255,.94); font-size:var(--battery-font-size, 10px); text-shadow:0 1px 2px rgba(0,0,0,.35); overflow:hidden; transition:flex-basis .25s ease; }
+.segment span { padding:3px 0; white-space:nowrap; }
+.segment.label-hidden span { visibility:hidden; }
 .legend { margin-top:5px; font-size:10px; color:var(--text-color-muted,#777); }
 .dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:3px; }
 .settings { margin-top:14px; border-top:1px solid var(--divider-color,#ddd); padding-top:8px; }
@@ -126,6 +128,11 @@ const colors={sleep:'#345d9d',unrecorded:'#9aa0a6',learning:'#4388cf',chore:'#77
 function categoryRows(stats, kind) {
   return stats.rows.filter(x=>x.kind===kind).sort((a,b)=>b.ms-a.ms);
 }
+const BATTERY_FONT_SIZE = 10;
+function batteryHeight(segments) {
+  const longestLabel = Math.max(1, ...segments.map(([, label, ms]) => ms > 0 ? `${label} ${formatDuration(ms)}`.length : 0));
+  return Math.max(300, Math.min(520, Math.round(80 + longestLabel * BATTERY_FONT_SIZE * 1.35)));
+}
 function renderList(stats) {
   const learning = categoryRows(stats,'learning'), chore=categoryRows(stats,'chore');
   const living = [...categoryRows(stats,'life'), ...categoryRows(stats,'entertainment')];
@@ -146,7 +153,16 @@ function renderBar(stats) {
     ['unclassified','待分类',stats.totals.unclassified],['remaining','今日还剩',stats.remaining]
   ];
   const total=24*3600000;
-  return `<div class="bar">${segments.map(([key,label,ms])=>`<div class="segment" style="flex-basis:${Math.max(ms/total*100, ms?0.5:0)}%;background:${colors[key]};" title="${label} ${formatDuration(ms)}"><span>${label} ${formatDuration(ms)}</span></div>`).join('')}</div><div class="legend">总高度 = 24 小时</div>`;
+  const height = batteryHeight(segments);
+  return `<div class="bar-wrap" style="--battery-height:${height}px;--battery-font-size:${BATTERY_FONT_SIZE}px"><div class="bar">${segments.map(([key,label,ms])=>`<div class="segment" data-ms="${ms}" style="flex-basis:${ms/total*100}%;background:${colors[key]};" title="${label} ${formatDuration(ms)}"><span>${label} ${formatDuration(ms)}</span></div>`).join('')}</div><div class="legend">总高度 = 24 小时</div></div>`;
+}
+function fitBatteryLabels() {
+  document.querySelectorAll('.segment').forEach(segment => {
+    const label = segment.querySelector('span');
+    if (!label) return;
+    const needed = label.getBoundingClientRect().height + 8;
+    segment.classList.toggle('label-hidden', segment.dataset.ms === '0' || segment.clientHeight < needed);
+  });
 }
 function render(stats) {
   if (!stats) return;
@@ -154,6 +170,7 @@ function render(stats) {
   document.getElementById('app').innerHTML=`<div class="header"><div><h1>柳比歇夫计时</h1><div class="subtle">${stats.today} · ${active}</div></div><div class="actions"><button class="icon-btn" id="refresh" title="刷新">↻</button></div></div><div class="summary"><div class="metric"><span class="subtle">已记录</span><strong>${formatDuration(stats.recorded)}</strong></div><div class="metric"><span class="subtle">未记录</span><strong>${formatDuration(stats.unrecorded)}</strong></div><div class="metric"><span class="subtle">今日还剩</span><strong>${formatDuration(stats.remaining)}</strong></div></div><div class="layout"><div class="groups">${renderList(stats)}</div><div class="bar-wrap">${renderBar(stats)}</div></div><details class="settings"><summary>分类设置</summary><div class="subtle">按项目名称匹配。任务标题含睡眠、娱乐等关键词时作为兜底。</div><div class="setting-row">${[['learningProject','专注学习项目'],['choreProject','杂活项目'],['lifeProject','生活项目'],['entertainmentProject','娱乐项目'],['sleepProject','睡眠项目']].map(([key,label])=>`<label>${label}<select data-key="${key}"><option value="">未设置</option>${Object.values(stats.projects).map(p=>`<option value="${esc(p.title)}" ${config[key]===p.title?'selected':''}>${esc(p.title)}</option>`).join('')}</select></label>`).join('')}</div></details>`;
   document.querySelector('#refresh').onclick=refresh;
   document.querySelectorAll('select[data-key]').forEach(el=>el.onchange=async()=>{config[el.dataset.key]=el.value; await saveConfig(); refresh();});
+  requestAnimationFrame(fitBatteryLabels);
 }
 async function saveConfig() { if (API?.persistDataSynced) await API.persistDataSynced(JSON.stringify(config)); }
 async function loadConfig() { try { const raw=API?.loadSyncedData ? await API.loadSyncedData() : null; if(raw) config={...DEFAULT_CONFIG,...JSON.parse(raw)}; } catch(e) { console.warn('config load failed',e); } }
