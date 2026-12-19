@@ -112,16 +112,8 @@ function buildStats(snapshot, now=Date.now()) {
     const task = tasks.find(t => t.id === current.id);
     if (task) rows.push({task, ms: taskDayMs(task,today), kind: classify(task,projects)});
   }
-  let liveMs = 0;
-  if (current?.id) {
-    const currentStart = Number(current.started || current.startTime || 0);
-    if (currentStart > 0) liveMs = Math.max(0, now-currentStart);
-  }
-  // 只将正在计时的本地增量加到显示值，停止后以任务正式 timeSpentOnDay 校准。
-  if (current?.id && liveMs > 0) {
-    const row = rows.find(x => x.task.id === current.id);
-    if (row) { row.ms += liveMs; totals[row.kind] += liveMs; }
-  }
+  // 插件 API 的公开任务模型不暴露计时开始时间，因此不自行推算增量。
+  // Super Productivity 的任务状态更新事件会触发重读，轮询只负责在应用持续写入时刷新界面。
   const elapsed = Math.min(24*3600000, Math.max(0, now-dayStart()));
   const recorded = Object.values(totals).reduce((a,b)=>a+b,0);
   return {today, rows, totals, elapsed, recorded, unrecorded:Math.max(0,elapsed-recorded), remaining:Math.max(0,24*3600000-elapsed), projects};
@@ -169,7 +161,6 @@ function scheduleRefresh() { clearTimeout(scheduleRefresh.t); scheduleRefresh.t=
   await loadConfig();
   ['TASK_CREATED','TASK_UPDATE','TASK_DELETE','DATA_CHANGED','DAY_CHANGE'].forEach(name=>{ if(API?.Hooks?.[name]) API.registerHook(API.Hooks[name], scheduleRefresh); });
   if(API?.Hooks?.CURRENT_TASK_CHANGE) API.registerHook(API.Hooks.CURRENT_TASK_CHANGE, p=>{current=p?.current||null;scheduleRefresh();});
-  if(API?.getAppState) { const s=await API.getAppState(); current=s.currentTask || null; }
   await refresh();
   timer=setInterval(refresh,1000);
 })();
