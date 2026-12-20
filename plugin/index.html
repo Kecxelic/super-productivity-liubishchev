@@ -14,11 +14,11 @@ button, select { font: inherit; color: inherit; }
 h1 { font-size: 18px; margin: 0; }
 .subtle { color: var(--text-color-muted, #777); font-size: 12px; }
 .actions { display:flex; gap:5px; }
-.icon-btn, .small-btn { border: 1px solid var(--divider-color, #ccc); background: var(--bg2-color, transparent); border-radius: 6px; cursor:pointer; padding: 4px 7px; }
+.icon-btn { border: 1px solid var(--divider-color, #ccc); background: var(--bg2-color, transparent); border-radius: 6px; cursor:pointer; padding: 4px 7px; }
 .summary { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; margin: 8px 0 12px; }
 .metric { padding: 8px; border-radius: 8px; background: var(--bg2-color, rgba(127,127,127,.08)); }
 .metric strong { display:block; font-size: 16px; margin-top: 2px; }
-.layout { display:grid; grid-template-columns: minmax(0,1fr) 74px; gap:12px; align-items:start; }
+.layout { display:grid; grid-template-columns: minmax(0,1fr) auto; gap:12px; align-items:start; }
 .groups { min-width:0; }
 .group { margin-bottom: 11px; }
 .group-title, .category-title, .task-row { display:flex; align-items:center; gap:6px; }
@@ -32,19 +32,51 @@ h1 { font-size: 18px; margin: 0; }
 .empty { color: var(--text-color-muted, #777); padding:14px 0; }
 .unclassified { border:1px dashed var(--divider-color, #aaa); border-radius:7px; padding:7px; margin-top:8px; }
 .unclassified .category-title { margin-left:16px; }
-.bar-wrap { display:flex; flex-direction:column; height:fit-content; min-height:0; }
-.bar { position:relative; flex:none; height:var(--battery-height, 320px); min-height:0; border:1px solid var(--divider-color, #bbb); border-radius:12px; overflow:hidden; background:var(--bg2-color, rgba(127,127,127,.08)); display:flex; flex-direction:column; }
-.segment { flex-grow:0; flex-shrink:0; min-height:0; display:flex; align-items:center; justify-content:center; writing-mode:vertical-rl; text-orientation:mixed; transform:none; color:rgba(255,255,255,.94); font-size:var(--battery-font-size, 10px); text-shadow:0 1px 2px rgba(0,0,0,.35); overflow:hidden; transition:flex-basis .25s ease; }
-.segment span { padding:3px 0; white-space:nowrap; }
-.segment.label-hidden span { visibility:hidden; }
+
+/* 电池条：条内横向双行文字；过短的段用右侧箭头引出标注 */
+.battery-side { display:flex; flex-direction:column; }
+.battery { display:flex; align-items:flex-start; gap:8px; }
+.bar { position:relative; flex:none; width:var(--battery-width, 88px); height:var(--battery-height, 420px); border:1px solid var(--divider-color, #bbb); border-radius:12px; overflow:hidden; background:var(--bg2-color, rgba(127,127,127,.08)); display:flex; flex-direction:column; }
+.segment { flex-grow:0; flex-shrink:0; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; transition:flex-basis .25s ease; }
+.seg-text { display:flex; flex-direction:column; align-items:center; gap:1px; padding:2px 3px; color:var(--seg-ink, rgba(255,255,255,.95)); font-size:var(--battery-font-size, 11px); line-height:1.15; white-space:nowrap; text-shadow:0 1px 2px rgba(0,0,0,.28); }
+.segment.label-hidden .seg-text { visibility:hidden; }
+.callouts { position:relative; flex:none; width:var(--callout-width, 78px); height:var(--battery-height, 420px); }
+.callout { position:absolute; left:0; right:0; transform:translateY(-50%); display:flex; align-items:center; gap:3px; font-size:10px; line-height:1.15; color:var(--text-color, #222); }
+.callout-leader { flex:none; position:relative; width:20px; height:1px; margin-left:-8px; background:currentColor; opacity:.6; }
+.callout-leader::before { content:''; position:absolute; left:-1px; top:-3px; width:0; height:0; border-right:5px solid currentColor; border-top:3px solid transparent; border-bottom:3px solid transparent; }
+.callout-dot { flex:none; width:7px; height:7px; border-radius:2px; }
+.callout-text { display:flex; flex-direction:column; min-width:0; white-space:nowrap; }
+.callout-text b { font-weight:600; }
+.callout-text em { font-style:normal; color:var(--text-color-muted, #777); font-variant-numeric:tabular-nums; }
 .legend { margin-top:5px; font-size:10px; color:var(--text-color-muted,#777); }
-.dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:3px; }
+
+/* 每日趋势图 */
+.trend { margin-top:14px; border-top:1px solid var(--divider-color,#ddd); padding-top:10px; }
+.trend-title { font-weight:700; margin-bottom:2px; }
+.trend-caption { margin-bottom:4px; }
+.trend svg { display:block; width:100%; height:auto; }
+.trend-axis { stroke:var(--divider-color, #bbb); stroke-width:1; }
+.trend-grid { stroke:var(--divider-color, #ddd); stroke-width:1; stroke-dasharray:2 3; }
+.trend-line { fill:none; stroke-width:1.6; stroke-linejoin:round; stroke-linecap:round; }
+.trend-point { stroke:var(--bg-color, #fff); stroke-width:1; }
+.trend-tick { fill:var(--text-color-muted, #777); font-size:10px; }
+.trend-value { fill:var(--text-color, #222); font-size:10px; font-weight:600; }
+
 .settings { margin-top:14px; border-top:1px solid var(--divider-color,#ddd); padding-top:8px; }
 .settings summary { cursor:pointer; color:var(--text-color-muted,#777); }
 .setting-row { display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:6px; }
 .setting-row label { display:flex; flex-direction:column; gap:2px; font-size:11px; }
 select { width:100%; padding:4px; border:1px solid var(--divider-color,#bbb); border-radius:5px; background:var(--bg2-color,transparent); }
-@media (max-width: 470px) { .summary { grid-template-columns: repeat(2,1fr); } .layout { grid-template-columns: minmax(0,1fr) 58px; gap:8px; } .page { padding:8px; } }
+@media (max-width: 470px) {
+  .summary { grid-template-columns: repeat(2,1fr); }
+  .page { padding:8px; }
+  .battery { gap:6px; }
+  .bar { width:70px; }
+  .callouts { width:84px; }
+  .callout { font-size:10px; gap:2px; }
+  .callout-leader { width:14px; margin-left:-6px; }
+  .seg-text { font-size:10px; }
+}
 </style>
 </head>
 <body>
@@ -58,13 +90,22 @@ const DEFAULT_CONFIG = {
   entertainmentProject: '娱乐',
   sleepProject: '睡眠',
 };
+// 会读取项目主题色的分类；其余分类（未记录、今日还剩、待分类）没有对应项目，使用固定色。
+const PROJECT_KINDS = ['sleep', 'learning', 'chore', 'life', 'entertainment'];
+const FALLBACK_COLORS = {
+  sleep: '#3c4a5f', unrecorded: '#9aa0a6', learning: '#4388cf', chore: '#77acd9',
+  life: '#4e9d71', entertainment: '#8bc69b', remaining: '#d0d4d8', unclassified: '#a878b7',
+};
+const BATTERY_HEIGHT = 420;
 let config = {...DEFAULT_CONFIG};
 let state = null;
 let current = null;
-let lastRender = 0;
+let lastStats = null;
 let timer = null;
 let archivedTasksCache = [];
 let archivedTasksLoadedAt = 0;
+let lastRenderedHtml = '';
+let trendCache = {sig: '', body: '', caption: ''};
 
 function formatDuration(ms) {
   ms = Math.max(0, Math.round(Number(ms) || 0));
@@ -86,25 +127,90 @@ function taskDayMs(task, key) {
 }
 function taskTitle(task) { return String(task?.title || '未命名任务').replace(/^\s+|\s+$/g, ''); }
 function projectName(task, projects) { return task?.projectId && projects[task.projectId] ? projects[task.projectId].title : ''; }
+
+// 项目名匹配：先精确相等，再允许「配置名是实际项目名的前缀」。
+// 实际项目名常带补充说明（例如「杂活、不属于自我管理的生活部分…」），精确匹配会漏掉。
+function projectMatchesPrefix(title, name) {
+  if (!name || !title) return false;
+  return title.trim().toLowerCase().startsWith(name.trim().toLowerCase());
+}
+function findProject(projects, name) {
+  if (!name) return null;
+  const list = Object.values(projects || {}).filter(p => typeof p?.title === 'string');
+  return list.find(p => p.title === name) || list.find(p => projectMatchesPrefix(p.title, name)) || null;
+}
 function classify(task, projects) {
   const p = projectName(task, projects);
   const title = taskTitle(task);
+  const lower = `${p} ${title}`.toLowerCase();
   const rules = [
     ['sleep', config.sleepProject], ['learning', config.learningProject], ['chore', config.choreProject],
     ['life', config.lifeProject], ['entertainment', config.entertainmentProject],
   ];
   for (const [kind, name] of rules) if (name && p === name) return kind;
-  const lower = `${p} ${title}`.toLowerCase();
   if (/睡眠|睡觉|午睡/.test(lower)) return 'sleep';
+  for (const [kind, name] of rules) if (projectMatchesPrefix(p, name)) return kind;
   if (/娱乐|刷视频|游戏|看剧/.test(lower)) return 'entertainment';
   if (/杂活|家务|洗漱|吃饭|洗澡/.test(lower)) return 'life';
   return 'unclassified';
 }
-function flatten(tasks) {
-  const byId = Object.fromEntries(tasks.map(t => [t.id, t]));
-  const hasChild = new Set(tasks.flatMap(t => t.subTaskIds || []));
-  return tasks.filter(t => !hasChild.has(t.id) || !t.parentId).map(t => t);
+
+function projectColor(project) {
+  const c = project?.theme?.primary;
+  return typeof c === 'string' && c.trim() ? c.trim() : null;
 }
+function parseColor(value) {
+  if (typeof value !== 'string') return null;
+  const s = value.trim();
+  let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+  if (m) {
+    let h = m[1];
+    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+    return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+  }
+  m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+// 底色亮时用深色字，底色暗时用浅色字，保证条内文字可读。
+function inkFor(color) {
+  const rgb = parseColor(color);
+  if (!rgb) return 'rgba(255,255,255,.95)';
+  const [r, g, b] = rgb.map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.3 ? 'rgba(0,0,0,.82)' : 'rgba(255,255,255,.95)';
+}
+function buildPalette(projects) {
+  const palette = {...FALLBACK_COLORS};
+  for (const kind of PROJECT_KINDS) {
+    const color = projectColor(findProject(projects, config[kind + 'Project']));
+    if (color) palette[kind] = color;
+  }
+  return palette;
+}
+
+// 每日「专注学习 + 杂活」用时。只统计有计时记录的日期；完全没有记录的日期不补零，
+// 避免把「没开计时」误读成「当天零投入」。
+function buildTrend(tasks, projects) {
+  const tracked = new Set();
+  const sums = new Map();
+  for (const task of tasks) {
+    const tod = task?.timeSpentOnDay;
+    if (!tod || typeof tod !== 'object') continue;
+    const keys = Object.keys(tod);
+    if (!keys.length) continue;
+    const kind = classify(task, projects);
+    const inScope = kind === 'learning' || kind === 'chore';
+    for (const key of keys) {
+      tracked.add(key);
+      if (!inScope) continue;
+      const ms = taskDayMs(task, key);
+      if (ms > 0) sums.set(key, (sums.get(key) || 0) + ms);
+    }
+  }
+  const days = [...tracked].sort().map(date => ({date, ms: sums.get(date) || 0}));
+  return {days};
+}
+
 function buildStats(snapshot, now=Date.now()) {
   const today = snapshot.todayStr || dateKey();
   const tasks = Object.values(snapshot.tasks || {});
@@ -120,18 +226,16 @@ function buildStats(snapshot, now=Date.now()) {
   // Super Productivity 的任务状态更新事件会触发重读，轮询只负责在应用持续写入时刷新界面。
   const elapsed = Math.min(24*3600000, Math.max(0, now-dayStart()));
   const recorded = Object.values(totals).reduce((a,b)=>a+b,0);
-  return {today, rows, totals, elapsed, recorded, unrecorded:Math.max(0,elapsed-recorded), remaining:Math.max(0,24*3600000-elapsed), projects};
+  return {
+    today, rows, totals, elapsed, recorded,
+    unrecorded: Math.max(0, elapsed-recorded), remaining: Math.max(0, 24*3600000-elapsed),
+    projects, palette: buildPalette(projects), trend: buildTrend(tasks, projects),
+  };
 }
 function esc(value) { return String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
 const labels={learning:'专注学习',chore:'杂活',life:'生活',entertainment:'娱乐',sleep:'睡眠',unclassified:'待分类'};
-const colors={sleep:'#345d9d',unrecorded:'#9aa0a6',learning:'#4388cf',chore:'#77acd9',life:'#4e9d71',entertainment:'#8bc69b',remaining:'#d0d4d8',unclassified:'#a878b7'};
 function categoryRows(stats, kind) {
   return stats.rows.filter(x=>x.kind===kind).sort((a,b)=>b.ms-a.ms);
-}
-const BATTERY_FONT_SIZE = 10;
-function batteryHeight(segments) {
-  const longestLabel = Math.max(1, ...segments.map(([, label, ms]) => ms > 0 ? `${label} ${formatDuration(ms)}`.length : 0));
-  return Math.max(300, Math.min(520, Math.round(80 + longestLabel * BATTERY_FONT_SIZE * 1.35)));
 }
 function renderList(stats) {
   const learning = categoryRows(stats,'learning'), chore=categoryRows(stats,'chore');
@@ -153,25 +257,132 @@ function renderBar(stats) {
     ['unclassified','待分类',stats.totals.unclassified],['remaining','今日还剩',stats.remaining]
   ];
   const total=24*3600000;
-  const height = batteryHeight(segments);
-  return `<div class="bar-wrap" style="--battery-height:${height}px;--battery-font-size:${BATTERY_FONT_SIZE}px"><div class="bar">${segments.map(([key,label,ms])=>`<div class="segment" data-ms="${ms}" style="flex-basis:${ms/total*100}%;background:${colors[key]};" title="${label} ${formatDuration(ms)}"><span>${label} ${formatDuration(ms)}</span></div>`).join('')}</div><div class="legend">总高度 = 24 小时</div></div>`;
+  const bar = segments.map(([key,label,ms]) => {
+    const value = formatDuration(ms);
+    const color = stats.palette[key];
+    return `<div class="segment" data-ms="${ms}" data-label="${esc(label)}" data-value="${esc(value)}" data-color="${esc(color)}" style="flex-basis:${ms/total*100}%;background:${esc(color)};--seg-ink:${inkFor(color)}" title="${esc(label)} ${esc(value)}"><div class="seg-text"><span class="seg-label">${esc(label)}</span><span class="seg-value">${esc(value)}</span></div></div>`;
+  }).join('');
+  return `<div class="battery-side"><div class="battery" style="--battery-height:${BATTERY_HEIGHT}px"><div class="bar">${bar}</div><div class="callouts"></div></div><div class="legend">总高度 = 24 小时</div></div>`;
 }
-function fitBatteryLabels() {
-  document.querySelectorAll('.segment').forEach(segment => {
-    const label = segment.querySelector('span');
-    if (!label) return;
-    const needed = label.getBoundingClientRect().height + 8;
-    segment.classList.toggle('label-hidden', segment.dataset.ms === '0' || segment.clientHeight < needed);
+// 条内放得下文字就显示，放不下就隐藏文字并在右侧用箭头引出标注。
+// 位置一律用 getBoundingClientRect 相对电池条计算，不依赖 offsetParent，
+// 否则条本身未定位时 offsetTop 会参照上层祖先，标注就会整体错位。
+function layoutBattery() {
+  const battery = document.querySelector('.battery');
+  if (!battery) return;
+  const bar = battery.querySelector('.bar');
+  const layer = battery.querySelector('.callouts');
+  if (!bar || !layer) return;
+  const barRect = bar.getBoundingClientRect();
+  const items = [];
+  bar.querySelectorAll('.segment').forEach(seg => {
+    const ms = Number(seg.dataset.ms) || 0;
+    const text = seg.querySelector('.seg-text');
+    const needed = text ? text.getBoundingClientRect().height + 4 : 0;
+    const rect = seg.getBoundingClientRect();
+    const fits = ms > 0 && rect.height >= needed;
+    seg.classList.toggle('label-hidden', !fits);
+    if (ms > 0 && !fits) items.push({top: rect.top - barRect.top + rect.height / 2, label: seg.dataset.label, value: seg.dataset.value, color: seg.dataset.color});
   });
+  items.sort((a, b) => a.top - b.top);
+  const gap = 26;
+  const maxTop = Math.max(gap / 2, barRect.height - gap / 2);
+  // 正向推挤保证不重叠；超出条底时从下往上回推，避免标注被挤到条外。
+  let prev = -Infinity;
+  items.forEach(item => { if (item.top < prev + gap) item.top = prev + gap; prev = item.top; });
+  if (items.length && items[items.length - 1].top > maxTop) items[items.length - 1].top = maxTop;
+  for (let i = items.length - 2; i >= 0; i--) {
+    if (items[i].top > items[i + 1].top - gap) items[i].top = items[i + 1].top - gap;
+  }
+  layer.innerHTML = items.map(item => `<div class="callout" style="top:${Math.round(item.top)}px"><i class="callout-leader"></i><span class="callout-dot" style="background:${esc(item.color)}"></span><span class="callout-text"><b>${esc(item.label)}</b><em>${esc(item.value)}</em></span></div>`).join('');
 }
+
+function hourTick(v) { return Number.isInteger(v) ? `${v}h` : `${v.toFixed(1)}h`; }
+function trendSvg(days, width, palette) {
+  const H = 190, pad = {l: 36, r: 14, t: 18, b: 26};
+  const plotW = Math.max(40, width - pad.l - pad.r), plotH = H - pad.t - pad.b;
+  const maxMs = Math.max(...days.map(d => d.ms));
+  const maxH = Math.max(2, Math.ceil(maxMs / 3600000 / 2) * 2);
+  const yMax = maxH * 3600000;
+  const times = days.map(d => Date.parse(`${d.date}T00:00:00`));
+  const t0 = times[0], t1 = times[times.length - 1];
+  const xOf = i => t1 === t0 ? pad.l + plotW / 2 : pad.l + (times[i] - t0) / (t1 - t0) * plotW;
+  const yOf = ms => pad.t + plotH - (ms / yMax) * plotH;
+  const baseY = pad.t + plotH;
+  const color = palette.learning;
+  const parts = [];
+  for (let i = 0; i <= 4; i++) {
+    const v = maxH * i / 4, y = yOf(v * 3600000);
+    parts.push(`<line class="trend-grid" x1="${pad.l}" y1="${y.toFixed(1)}" x2="${pad.l + plotW}" y2="${y.toFixed(1)}"/>`);
+    parts.push(`<text class="trend-tick" x="${pad.l - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end">${hourTick(v)}</text>`);
+  }
+  parts.push(`<line class="trend-axis" x1="${pad.l}" y1="${baseY}" x2="${pad.l + plotW}" y2="${baseY}"/>`);
+  // 中断超过一天的区间不连线，避免把没有记录的日子读成连续下降。
+  const runs = [];
+  let run = [];
+  days.forEach((d, i) => {
+    if (i > 0 && times[i] - times[i - 1] > 86400000 * 1.5) { if (run.length > 1) runs.push(run); run = []; }
+    run.push(`${xOf(i).toFixed(1)},${yOf(d.ms).toFixed(1)}`);
+  });
+  if (run.length > 1) runs.push(run);
+  runs.forEach(r => parts.push(`<polyline class="trend-line" stroke="${esc(color)}" points="${r.join(' ')}"/>`));
+  const radius = days.length > 60 ? 1.5 : 2.5;
+  days.forEach((d, i) => {
+    parts.push(`<circle class="trend-point" cx="${xOf(i).toFixed(1)}" cy="${yOf(d.ms).toFixed(1)}" r="${radius}" fill="${esc(color)}"><title>${esc(d.date)} · ${esc(formatDuration(d.ms))}</title></circle>`);
+  });
+  const maxIdx = days.reduce((best, d, i) => d.ms > days[best].ms ? i : best, 0);
+  [...new Set([maxIdx, days.length - 1])].forEach(i => {
+    const x = xOf(i);
+    const anchor = x > pad.l + plotW - 24 ? 'end' : x < pad.l + 24 ? 'start' : 'middle';
+    parts.push(`<text class="trend-value" x="${x.toFixed(1)}" y="${Math.max(10, yOf(days[i].ms) - 6).toFixed(1)}" text-anchor="${anchor}">${esc(formatDuration(days[i].ms))}</text>`);
+  });
+  const maxLabels = Math.max(2, Math.min(days.length, Math.floor(plotW / 56)));
+  const step = days.length <= maxLabels ? 1 : Math.ceil((days.length - 1) / (maxLabels - 1));
+  const idxs = [];
+  for (let i = 0; i < days.length; i += step) idxs.push(i);
+  const last = days.length - 1;
+  if (idxs[idxs.length - 1] !== last) {
+    if (xOf(last) - xOf(idxs[idxs.length - 1]) >= 40) idxs.push(last);
+    else idxs[idxs.length - 1] = last;
+  }
+  idxs.forEach(i => parts.push(`<text class="trend-tick" x="${xOf(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(days[i].date.slice(5))}</text>`));
+  return `<svg viewBox="0 0 ${width} ${H}" width="${width}" height="${H}" role="img" aria-label="每日专注学习与杂活用时趋势">${parts.join('')}</svg>`;
+}
+function renderTrend(stats) {
+  const body = document.querySelector('.trend-body');
+  const caption = document.querySelector('.trend-caption');
+  if (!body || !caption) return;
+  const days = stats.trend.days;
+  const width = Math.max(280, Math.round(body.clientWidth || 560));
+  const sig = `${width}|${days.map(d => `${d.date}:${d.ms}`).join(',')}`;
+  if (trendCache.sig === sig) return;
+  trendCache.sig = sig;
+  if (!days.length) {
+    body.innerHTML = '<div class="subtle">暂无历史计时记录</div>';
+    caption.textContent = '';
+    return;
+  }
+  const total = days.reduce((sum, d) => sum + d.ms, 0);
+  caption.textContent = `${days[0].date} 至 ${days[days.length - 1].date} · 有记录 ${days.length} 天 · 日均 ${formatDuration(total / days.length)}`;
+  body.innerHTML = trendSvg(days, width, stats.palette);
+}
+
 function render(stats) {
   if (!stats) return;
+  lastStats = stats;
   const active=current ? `正在计时：${taskTitle(current)}` : '当前没有计时任务';
-  document.getElementById('app').innerHTML=`<div class="header"><div><h1>柳比歇夫计时</h1><div class="subtle">${stats.today} · ${active}</div></div><div class="actions"><button class="icon-btn" id="refresh" title="刷新">↻</button></div></div><div class="summary"><div class="metric"><span class="subtle">已记录</span><strong>${formatDuration(stats.recorded)}</strong></div><div class="metric"><span class="subtle">未记录</span><strong>${formatDuration(stats.unrecorded)}</strong></div><div class="metric"><span class="subtle">今日还剩</span><strong>${formatDuration(stats.remaining)}</strong></div></div><div class="layout"><div class="groups">${renderList(stats)}</div><div class="bar-wrap">${renderBar(stats)}</div></div><details class="settings"><summary>分类设置</summary><div class="subtle">按项目名称匹配。任务标题含睡眠、娱乐等关键词时作为兜底。</div><div class="setting-row">${[['learningProject','专注学习项目'],['choreProject','杂活项目'],['lifeProject','生活项目'],['entertainmentProject','娱乐项目'],['sleepProject','睡眠项目']].map(([key,label])=>`<label>${label}<select data-key="${key}"><option value="">未设置</option>${Object.values(stats.projects).map(p=>`<option value="${esc(p.title)}" ${config[key]===p.title?'selected':''}>${esc(p.title)}</option>`).join('')}</select></label>`).join('')}</div></details>`;
+  const html=`<div class="header"><div><h1>柳比歇夫计时</h1><div class="subtle">${stats.today} · ${active}</div></div><div class="actions"><button class="icon-btn" id="refresh" title="刷新">↻</button></div></div><div class="summary"><div class="metric"><span class="subtle">已记录</span><strong>${formatDuration(stats.recorded)}</strong></div><div class="metric"><span class="subtle">未记录</span><strong>${formatDuration(stats.unrecorded)}</strong></div><div class="metric"><span class="subtle">今日还剩</span><strong>${formatDuration(stats.remaining)}</strong></div></div><div class="layout"><div class="groups">${renderList(stats)}</div>${renderBar(stats)}</div><section class="trend"><div class="trend-title">每日专注学习 + 杂活</div><div class="trend-caption subtle"></div><div class="trend-body"></div></section><details class="settings"><summary>分类设置</summary><div class="subtle">按项目名称匹配：先精确相等，再允许配置名是实际项目名的前缀。任务标题含睡眠、娱乐等关键词时作为兜底。</div><div class="setting-row">${[['learningProject','专注学习项目'],['choreProject','杂活项目'],['lifeProject','生活项目'],['entertainmentProject','娱乐项目'],['sleepProject','睡眠项目']].map(([key,label])=>`<label>${label}<select data-key="${key}"><option value="">未设置</option>${Object.values(stats.projects).map(p=>`<option value="${esc(p.title)}" ${config[key]===p.title?'selected':''}>${esc(p.title)}</option>`).join('')}</select></label>`).join('')}</div></details>`;
+  // 内容没变就不重建 DOM：保留滚动位置、设置折叠状态和图表悬停提示。
+  if (html === lastRenderedHtml) return;
+  lastRenderedHtml = html;
+  document.getElementById('app').innerHTML=html;
   document.querySelector('#refresh').onclick=refresh;
   document.querySelectorAll('select[data-key]').forEach(el=>el.onchange=async()=>{config[el.dataset.key]=el.value; await saveConfig(); refresh();});
-  requestAnimationFrame(fitBatteryLabels);
+  requestAnimationFrame(() => { layoutBattery(); renderTrend(stats); });
 }
+function postRender() { if (!lastStats) return; layoutBattery(); renderTrend(lastStats); }
+window.addEventListener('resize', postRender);
+
 async function saveConfig() { if (API?.persistDataSynced) await API.persistDataSynced(JSON.stringify(config)); }
 async function loadConfig() { try { const raw=API?.loadSyncedData ? await API.loadSyncedData() : null; if(raw) config={...DEFAULT_CONFIG,...JSON.parse(raw)}; } catch(e) { console.warn('config load failed',e); } }
 async function refresh() { try { const snapshot=await API.getAppState();
@@ -186,7 +397,7 @@ async function refresh() { try { const snapshot=await API.getAppState();
     for (const task of archivedTasksCache) if (task?.id) merged[task.id] = task;
     snapshot.tasks = merged;
   }
-  state=snapshot; render(buildStats(snapshot)); } catch(e) { document.getElementById('app').innerHTML=`<div class="empty">读取失败：${esc(e.message || e)}</div>`; } }
+  state=snapshot; render(buildStats(snapshot)); } catch(e) { lastRenderedHtml=''; document.getElementById('app').innerHTML=`<div class="empty">读取失败：${esc(e.message || e)}</div>`; } }
 function scheduleRefresh() { clearTimeout(scheduleRefresh.t); scheduleRefresh.t=setTimeout(refresh,80); }
 (async()=>{
   await loadConfig();

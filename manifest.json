@@ -2,7 +2,7 @@
   "name": "柳比歇夫计时面板",
   "id": "liubishchev-time-panel",
   "manifestVersion": 1,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "minSupVersion": "20.0.0",
   "description": "在 Super Productivity 内实时查看柳比歇夫分类、任务用时和全天时间分布。",
   "hooks": [
