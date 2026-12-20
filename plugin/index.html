@@ -355,8 +355,11 @@ function renderTrend(stats) {
   const days = stats.trend.days;
   const width = Math.max(280, Math.round(body.clientWidth || 560));
   const sig = `${width}|${days.map(d => `${d.date}:${d.ms}`).join(',')}`;
-  if (trendCache.sig === sig) return;
+  // render() 可能因计时摘要变化而重建整棵 DOM。缓存只代表数据没变，
+  // 不能据此跳过新 DOM 的首次绘制，否则折线图会出现一瞬间后消失。
+  if (body.dataset.trendSig === sig) return;
   trendCache.sig = sig;
+  body.dataset.trendSig = sig;
   if (!days.length) {
     body.innerHTML = '<div class="subtle">暂无历史计时记录</div>';
     caption.textContent = '';
