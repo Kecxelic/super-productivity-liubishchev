@@ -128,6 +128,53 @@ function taskDayMs(task, key) {
 function taskTitle(task) { return String(task?.title || '未命名任务').replace(/^\s+|\s+$/g, ''); }
 function projectName(task, projects) { return task?.projectId && projects[task.projectId] ? projects[task.projectId].title : ''; }
 
+// 父任务按天汇总子任务。先从下往上合并，明细和趋势图只统计一次。
+// 子任务缺失或同步尚未完成时，只保留汇总中尚未被子任务覆盖的部分。
+function accountingTasks(input, readMs) {
+  const tasks = new Map(input.filter(t => t?.id).map(t => [t.id, t]));
+  const children = new Map();
+  function link(parent, child) {
+    if (!tasks.has(parent) || !tasks.has(child) || parent === child) return;
+    if (!children.has(parent)) children.set(parent, new Set());
+    children.get(parent).add(child);
+  }
+  for (const t of tasks.values()) {
+    link(t.parentId, t.id);
+    for (const id of t.subTaskIds || []) {
+      const parent = tasks.get(id)?.parentId;
+      if (!parent || parent === t.id) link(t.id, id);
+    }
+  }
+  const covered = new Map();
+  const result = new Map(tasks);
+  function visit(id) {
+    if (covered.has(id)) return covered.get(id);
+    const task = tasks.get(id);
+    const sums = new Map();
+    covered.set(id, sums);
+    for (const child of children.get(id) || []) {
+      for (const [day, ms] of visit(child)) sums.set(day, (sums.get(day) || 0) + ms);
+    }
+    const residual = {};
+    for (const day of Object.keys(task.timeSpentOnDay || {})) {
+      const ms = readMs(task, day);
+      const accounted = sums.get(day) || 0;
+      if (ms > accounted) {
+        residual[day] = ms - accounted;
+        sums.set(day, ms);
+      }
+    }
+    if (children.has(id)) {
+      if (Object.keys(residual).length) {
+        result.set(id, {...task, title: `${task.title}（子任务未覆盖）`, timeSpentOnDay: residual});
+      } else result.delete(id);
+    }
+    return sums;
+  }
+  for (const id of children.keys()) visit(id);
+  return [...result.values()];
+}
+
 // 项目名匹配：先精确相等，再允许「配置名是实际项目名的前缀」。
 // 实际项目名常带补充说明（例如「杂活、不属于自我管理的生活部分…」），精确匹配会漏掉。
 function projectMatchesPrefix(title, name) {
@@ -213,7 +260,7 @@ function buildTrend(tasks, projects) {
 
 function buildStats(snapshot, now=Date.now()) {
   const today = snapshot.todayStr || dateKey();
-  const tasks = Object.values(snapshot.tasks || {});
+  const tasks = accountingTasks(Object.values(snapshot.tasks || {}), taskDayMs);
   const projects = snapshot.projects || {};
   const rows = tasks.map(task => ({task, ms: taskDayMs(task, today), kind: classify(task, projects)})).filter(x => x.ms > 0 || x.task.id === current?.id);
   const totals = {sleep:0, learning:0, chore:0, life:0, entertainment:0, unclassified:0};
@@ -397,7 +444,7 @@ async function refresh() { try { const snapshot=await API.getAppState();
   }
   if (archivedTasksCache.length) {
     const merged = { ...(snapshot.tasks || {}) };
-    for (const task of archivedTasksCache) if (task?.id) merged[task.id] = task;
+    for (const task of archivedTasksCache) if (task?.id && !merged[task.id]) merged[task.id] = task;
     snapshot.tasks = merged;
   }
   state=snapshot; render(buildStats(snapshot)); } catch(e) { lastRenderedHtml=''; document.getElementById('app').innerHTML=`<div class="empty">读取失败：${esc(e.message || e)}</div>`; } }

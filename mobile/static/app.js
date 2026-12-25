@@ -6,8 +6,55 @@ const BATTERY_HEIGHT=420;
 let data=null;let now=Date.now();let lastHtml='';let trendCache={sig:'',html:''};
 const labels={learning:'专注学习',chore:'杂活',life:'生活',entertainment:'娱乐',sleep:'睡眠',unclassified:'待分类'};
 const $=s=>document.querySelector(s);const esc=v=>String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-function fmt(ms){const n=Math.max(0,Math.round(ms/60000)),h=Math.floor(n/60),m=n%60;return h?`${h}h ${String(m).padStart(2,'0')}min`:`${m}min`}
+function fmt(ms){const n=Math.max(0,Math.floor(Math.round(ms)/60000)),h=Math.floor(n/60),m=n%60;return h?`${h}h ${String(m).padStart(2,'0')}min`:`${m}min`}
 function dayMs(t,k){const v=t.timeSpentOnDay?.[k];if(typeof v==='number')return Math.max(0,v);if(Array.isArray(v))return v.reduce((s,x)=>s+Math.max(0,(x?.e||0)-(x?.s||0)),0);return 0}
+// 父任务按天汇总子任务。先从下往上合并，明细和趋势图只统计一次。
+// 子任务缺失或同步尚未完成时，只保留汇总中尚未被子任务覆盖的部分。
+function accountingTasks(input, readMs) {
+  const tasks = new Map(input.filter(t => t?.id).map(t => [t.id, t]));
+  const children = new Map();
+  function link(parent, child) {
+    if (!tasks.has(parent) || !tasks.has(child) || parent === child) return;
+    if (!children.has(parent)) children.set(parent, new Set());
+    children.get(parent).add(child);
+  }
+  for (const t of tasks.values()) {
+    link(t.parentId, t.id);
+    for (const id of t.subTaskIds || []) {
+      const parent = tasks.get(id)?.parentId;
+      if (!parent || parent === t.id) link(t.id, id);
+    }
+  }
+  const covered = new Map();
+  const result = new Map(tasks);
+  function visit(id) {
+    if (covered.has(id)) return covered.get(id);
+    const task = tasks.get(id);
+    const sums = new Map();
+    covered.set(id, sums);
+    for (const child of children.get(id) || []) {
+      for (const [day, ms] of visit(child)) sums.set(day, (sums.get(day) || 0) + ms);
+    }
+    const residual = {};
+    for (const day of Object.keys(task.timeSpentOnDay || {})) {
+      const ms = readMs(task, day);
+      const accounted = sums.get(day) || 0;
+      if (ms > accounted) {
+        residual[day] = ms - accounted;
+        sums.set(day, ms);
+      }
+    }
+    if (children.has(id)) {
+      if (Object.keys(residual).length) {
+        result.set(id, {...task, title: `${task.title}（子任务未覆盖）`, timeSpentOnDay: residual});
+      } else result.delete(id);
+    }
+    return sums;
+  }
+  for (const id of children.keys()) visit(id);
+  return [...result.values()];
+}
+
 // 项目名匹配：先精确相等，再允许「配置名是实际项目名的前缀」。
 // 实际项目名常带补充说明（例如「杂活、不属于自我管理的生活部分…」），精确匹配会漏掉。
 function prefixMatch(title,name){if(!name||!title)return false;return title.trim().toLowerCase().startsWith(name.trim().toLowerCase())}
@@ -17,10 +64,10 @@ function parseColor(value){if(typeof value!=='string')return null;const s=value.
 function inkFor(color){const rgb=parseColor(color);if(!rgb)return'rgba(255,255,255,.95)';const[r,g,b]=rgb.map(v=>{const c=v/255;return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4)});return 0.2126*r+0.7152*g+0.0722*b>0.3?'rgba(0,0,0,.82)':'rgba(255,255,255,.95)'}
 function palette(projects,cfg){const out={...FALLBACK};for(const kind of PROJECT_KINDS){const c=findProject(projects,cfg[kind+'Project'])?.theme?.primary;if(typeof c==='string'&&c.trim())out[kind]=c.trim()}return out}
 function classify(t,ps,cfg){const p=ps[t.projectId]?.title||'',title=(t.title||'').trim(),s=`${p} ${title}`.toLowerCase();const rules=[['sleep',cfg.sleepProject],['learning',cfg.learningProject],['chore',cfg.choreProject],['life',cfg.lifeProject],['entertainment',cfg.entertainmentProject]];for(const[k,n]of rules)if(n&&p===n)return k;if(/睡眠|睡觉|午睡/.test(s))return'sleep';for(const[k,n]of rules)if(prefixMatch(p,n))return k;if(/娱乐|刷视频|游戏|看剧/.test(s))return'entertainment';if(/杂活|家务|洗漱|吃饭|洗澡/.test(s))return'life';return'unclassified'}
-function stats(){const cfg={...DEFAULT,...(data.config||{})},ps=Object.fromEntries(data.projects.map(p=>[p.id,p])),rows=data.tasks.map(t=>({t,ms:dayMs(t,data.todayStr),kind:classify(t,ps,cfg)})).filter(x=>x.ms>0),total={sleep:0,learning:0,chore:0,life:0,entertainment:0,unclassified:0};rows.forEach(x=>total[x.kind]+=x.ms);const d=new Date(now);d.setHours(0,0,0,0);const elapsed=Math.min(86400000,Math.max(0,now-d.getTime())),recorded=Object.values(total).reduce((a,b)=>a+b,0);return{cfg,rows,total,elapsed,recorded,unrecorded:Math.max(0,elapsed-recorded),remaining:Math.max(0,86400000-elapsed),projects:data.projects,palette:palette(data.projects,cfg),trend:buildTrend(ps,cfg)}}
+function stats(){const cfg={...DEFAULT,...(data.config||{})},ps=Object.fromEntries(data.projects.map(p=>[p.id,p])),tasks=accountingTasks(data.tasks,dayMs),rows=tasks.map(t=>({t,ms:dayMs(t,data.todayStr),kind:classify(t,ps,cfg)})).filter(x=>x.ms>0),total={sleep:0,learning:0,chore:0,life:0,entertainment:0,unclassified:0};rows.forEach(x=>total[x.kind]+=x.ms);const d=new Date(now);d.setHours(0,0,0,0);const elapsed=Math.min(86400000,Math.max(0,now-d.getTime())),recorded=Object.values(total).reduce((a,b)=>a+b,0);return{cfg,rows,total,elapsed,recorded,unrecorded:Math.max(0,elapsed-recorded),remaining:Math.max(0,86400000-elapsed),projects:data.projects,palette:palette(data.projects,cfg),trend:buildTrend(tasks,ps,cfg)}}
 // 每日「专注学习 + 杂活」用时。只统计有计时记录的日期；完全没有记录的日期不补零，
 // 避免把「没开计时」误读成「当天零投入」。
-function buildTrend(ps,cfg){const tracked=new Set(),sums=new Map();for(const t of data.tasks){const tod=t?.timeSpentOnDay;if(!tod||typeof tod!=='object')continue;const keys=Object.keys(tod);if(!keys.length)continue;const kind=classify(t,ps,cfg);for(const k of keys){tracked.add(k);if(kind!=='learning'&&kind!=='chore')continue;const ms=dayMs(t,k);if(ms>0)sums.set(k,(sums.get(k)||0)+ms)}}return{sorted:[...tracked].sort().map(date=>({date,ms:sums.get(date)||0}))}}
+function buildTrend(tasks,ps,cfg){const tracked=new Set(),sums=new Map();for(const t of tasks){const tod=t?.timeSpentOnDay;if(!tod||typeof tod!=='object')continue;const keys=Object.keys(tod);if(!keys.length)continue;const kind=classify(t,ps,cfg);for(const k of keys){tracked.add(k);if(kind!=='learning'&&kind!=='chore')continue;const ms=dayMs(t,k);if(ms>0)sums.set(k,(sums.get(k)||0)+ms)}}return{sorted:[...tracked].sort().map(date=>({date,ms:sums.get(date)||0}))}}
 function taskRows(st,k){return st.rows.filter(x=>x.kind===k).sort((a,b)=>b.ms-a.ms).map(x=>`<div class="task"><span>【${esc(x.t.title||'未命名任务')}】</span><span>${fmt(x.ms)}</span></div>`).join('')||'<div class="task muted">暂无记录</div>'}
 function group(st,title,ks){const total=ks.reduce((s,k)=>s+st.total[k],0);return`<section class="group"><div class="group-title"><span>${title}</span><span>${fmt(total)}</span></div>${ks.map(k=>`<div class="cat-title"><span>${labels[k]}</span><span>${fmt(st.total[k])}</span></div>${taskRows(st,k)}`).join('')}</section>`}
 function bar(st){const seg=[['sleep','睡眠',st.total.sleep],['unrecorded','未记录',st.unrecorded],['learning','专注学习',st.total.learning],['chore','杂活',st.total.chore],['life','生活',st.total.life],['entertainment','娱乐',st.total.entertainment],['unclassified','待分类',st.total.unclassified],['remaining','今日还剩',st.remaining]];return`<div class="battery-side"><div class="battery" style="--battery-height:${BATTERY_HEIGHT}px"><div class="bar">${seg.map(([k,l,v])=>{const value=fmt(v),color=st.palette[k];return`<div class="seg" data-ms="${v}" data-label="${esc(l)}" data-value="${esc(value)}" data-color="${esc(color)}" style="flex-basis:${v/86400000*100}%;background:${esc(color)};--seg-ink:${inkFor(color)}" title="${esc(l)} ${esc(value)}"><div class="seg-text"><span>${esc(l)}</span><span>${esc(value)}</span></div></div>`}).join('')}</div><div class="callouts"></div></div><div class="muted legend">总高 = 24 小时</div></div>`}
