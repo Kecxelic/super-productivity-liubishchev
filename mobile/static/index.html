@@ -1,2 +1,36 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>柳比歇夫计时</title><link rel="stylesheet" href="/style.css"></head><body><main id="app"><p>正在读取…</p></main><script src="/app.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>柳比歇夫计时</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="page" id="app">
+  <header><h1>柳比歇夫计时</h1><button id="refresh" aria-label="刷新数据" title="刷新数据">↻ 刷新</button></header>
+  <div class="subtle" id="active">正在读取 Super Productivity…</div>
+  <div id="status" class="subtle" role="status"></div>
+  <div id="problem" role="alert" hidden></div>
+  <div id="content" hidden>
+    <nav aria-label="按日查看">
+      <button id="prev" aria-label="前一天">‹</button>
+      <input type="date" aria-label="查看日期" id="date">
+      <button id="next" aria-label="后一天">›</button>
+      <button id="today">今天</button>
+    </nav>
+    <div id="warning" role="status" hidden></div>
+    <div class="summary"></div>
+    <div class="layout"><div class="groups"></div><aside aria-label="全天时间分布"></aside></div>
+    <section class="trend">
+      <div class="trend-head"><strong>每日专注学习 + 杂活</strong><select id="range" aria-label="趋势范围"><option value="0">全部</option><option value="30">近 30 天</option><option value="7">近 7 天</option></select></div>
+      <div class="trend-caption subtle"></div><div class="trend-body"></div>
+      <div class="subtle">点选日期查看明细。无计时记录的日期不连线，不计入日均。</div>
+    </section>
+    <details class="settings"><summary>分类设置</summary><p class="subtle" id="help"></p><div class="setting-row"></div><div id="saved" role="status"></div></details>
+    <footer class="subtle">任务累计用时 · 精确到整分钟 · v0.2.0</footer>
+  </div>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
